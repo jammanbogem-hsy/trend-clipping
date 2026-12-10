@@ -541,7 +541,8 @@ b { font-weight: 700; }
   color: #1d4ed8;
   background: #eff6ff;
   font-weight: 800;
-  padding: 0 4px;
+  padding: 0 3px;
+  margin: 0 -1px;
   border-radius: 6px;
   font-variant-numeric: tabular-nums;
   box-decoration-break: clone;
@@ -551,7 +552,8 @@ b { font-weight: 700; }
   color: #b45309;
   background: #fff4e5;
   font-weight: 750;
-  padding: 0 4px;
+  padding: 0 3px;
+  margin: 0 -1px;
   border-radius: 6px;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
@@ -560,6 +562,7 @@ b { font-weight: 700; }
   background: #fdf0b0;
   color: inherit;
   padding: 0 2px;
+  margin: 0 -1px;
   border-radius: 4px;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
