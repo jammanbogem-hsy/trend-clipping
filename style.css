@@ -156,7 +156,6 @@ b { font-weight: 700; }
   flex-wrap: wrap;
   gap: 6px;
   flex: none;
-  margin-left: auto;
 }
 .stat {
   display: inline-flex;
@@ -681,6 +680,13 @@ b { font-weight: 700; }
 .foot-fine { margin-top: 4px; font-size: 11.5px; color: #b0b2ba; }
 
 /* ── responsive ─────────────────────────────────────────────── */
+@media (min-width: 721px) {
+  .top-row { align-items: center; }
+  .brand { flex: 1 1 0; min-width: 0; }
+  .sub { max-width: 64ch; }
+  .top-meta { align-self: center; margin-left: auto; }
+}
+
 @media (max-width: 720px) {
   .wrap { padding: 26px 13px 60px; }
   .top { padding: 20px 18px 16px; }
