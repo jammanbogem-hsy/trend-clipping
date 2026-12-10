@@ -4,10 +4,10 @@
 
 (function () {
   const CATS = ['전체', '마케팅·AI·플랫폼', 'AI·에듀테크·교육', '사회/이슈 트렌드'];
-  const CAT_CLASS = {
-    '마케팅·AI·플랫폼': 'cat-marketing',
-    'AI·에듀테크·교육': 'cat-edu',
-    '사회/이슈 트렌드': 'cat-social',
+  const TONE = {
+    '마케팅·AI·플랫폼': 'tone-marketing',
+    'AI·에듀테크·교육': 'tone-edu',
+    '사회/이슈 트렌드': 'tone-social',
   };
   const CAT_SHORT = {
     '마케팅·AI·플랫폼': '마케팅',
@@ -36,10 +36,22 @@
     return n;
   };
 
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  function icon(id, cls) {
+    const s = document.createElementNS(SVG_NS, 'svg');
+    s.setAttribute('viewBox', '0 0 24 24');
+    s.setAttribute('aria-hidden', 'true');
+    if (cls) s.setAttribute('class', cls);
+    const use = document.createElementNS(SVG_NS, 'use');
+    use.setAttribute('href', '#' + id);
+    s.append(use);
+    return s;
+  }
+
   /* ── data ────────────────────────────────────────────────── */
   async function fetchJSON(path) {
     const res = await fetch(path, { cache: 'no-cache' });
-    if (!res.ok) throw new Error(path + ' → HTTP ' + res.status);
+    if (!res.ok) throw new Error(path + ' · HTTP ' + res.status);
     return res.json();
   }
 
@@ -72,6 +84,7 @@
     const tk = tokens();
     if (!tk.length) return true;
     const hay = [item.title, item.summary, item.category]
+      .concat(item.keywords || [])
       .concat((item.sources || []).map((s) => s.name))
       .join(' ')
       .toLowerCase();
@@ -115,6 +128,82 @@
     history.replaceState(null, '', url.toString());
   }
 
+  /* ── rich text: numbers, keywords, search terms ──────────── */
+  /* metric numbers only: percent · counts · money · time (years and dates are left plain) */
+  const NUM_RE = /\d[\d,]*(?:\.\d+)?(?:\s*[~–—-]\s*\d[\d,]*(?:\.\d+)?)?(?:(?:\s*(?:억|만|천|조)\s*\d[\d,]*(?:\.\d+)?)*(?:\s*(?:억|만|천|조))?\s*(?:여\s*)?(?:%p|%|개월|명|개|건|종|가구|원|초|시간|배|위|곳|회))/g;
+
+  function splitExplicit(text) {
+    const parts = [];
+    const re = /==([^=]+)==/g;
+    let last = 0;
+    let m;
+    while ((m = re.exec(text))) {
+      if (m.index > last) parts.push({ t: text.slice(last, m.index), key: false });
+      parts.push({ t: m[1], key: true });
+      last = m.index + m[0].length;
+    }
+    if (last < text.length) parts.push({ t: text.slice(last), key: false });
+    return parts.length ? parts : [{ t: text, key: false }];
+  }
+
+  function paintPlain(node, text, terms, keywords) {
+    const t = String(text);
+    if (!t) return;
+    const n = t.length;
+    const low = t.toLowerCase();
+    const cls = new Array(n).fill('');
+    const take = (s, e, c) => {
+      for (let i = Math.max(0, s); i < e && i < n; i++) if (!cls[i]) cls[i] = c;
+    };
+
+    keywords.forEach((kw) => {
+      const kl = kw.toLowerCase();
+      if (!kl) return;
+      let from = 0;
+      let at;
+      while ((at = low.indexOf(kl, from)) !== -1) {
+        take(at, at + kl.length, 'hl-key');
+        from = at + kl.length;
+      }
+    });
+
+    terms.forEach((term) => {
+      if (!term) return;
+      let from = 0;
+      let at;
+      while ((at = low.indexOf(term, from)) !== -1) {
+        take(at, at + term.length, 'hl-q');
+        from = at + term.length;
+      }
+    });
+
+    NUM_RE.lastIndex = 0;
+    let m;
+    while ((m = NUM_RE.exec(t))) {
+      if (!m[0]) { NUM_RE.lastIndex++; continue; }
+      take(m.index, m.index + m[0].length, 'hl-num');
+    }
+
+    let i = 0;
+    while (i < n) {
+      const c = cls[i];
+      let j = i + 1;
+      while (j < n && cls[j] === c) j++;
+      const seg = t.slice(i, j);
+      if (!c) node.append(document.createTextNode(seg));
+      else node.append(el('span', c, seg));
+      i = j;
+    }
+  }
+
+  function paint(node, raw, terms, keywords) {
+    splitExplicit(String(raw == null ? '' : raw)).forEach((part) => {
+      if (!part.t) return;
+      if (part.key) node.append(el('span', 'hl-key', part.t));
+      else paintPlain(node, part.t, terms, keywords);
+    });
+  }
+
   /* ── render pieces ───────────────────────────────────────── */
   function renderStats() {
     $('#statDays').textContent = state.index.length;
@@ -137,8 +226,7 @@
       b.append(document.createTextNode(mm + '.' + dd));
       const short = (d.label.match(/\((.)\)/) || [, ''])[1];
       if (short) b.append(document.createTextNode(' (' + short + ')'));
-      const n = el('span', 'n', String(d.count ?? ''));
-      b.append(n);
+      b.append(el('span', 'n', String(d.count ?? '')));
       b.addEventListener('click', () => selectDate(d.date));
       box.append(b);
     });
@@ -180,51 +268,18 @@
   }
 
   function makeBadge(category) {
-    const cls = CAT_CLASS[category] || 'cat-plain';
-    return el('span', 'badge ' + cls, category);
-  }
-
-  function appendHighlighted(node, text, tk) {
-    const src = String(text == null ? '' : text);
-    if (!tk.length) {
-      node.append(document.createTextNode(src));
-      return;
-    }
-    const low = src.toLowerCase();
-    const marks = [];
-    tk.forEach((t) => {
-      let i = 0;
-      while (t && (i = low.indexOf(t, i)) !== -1) {
-        marks.push([i, i + t.length]);
-        i += t.length;
-      }
-    });
-    if (!marks.length) {
-      node.append(document.createTextNode(src));
-      return;
-    }
-    marks.sort((a, b) => a[0] - b[0]);
-    const merged = [];
-    marks.forEach((m) => {
-      const last = merged[merged.length - 1];
-      if (last && m[0] <= last[1]) last[1] = Math.max(last[1], m[1]);
-      else merged.push([m[0], m[1]]);
-    });
-    let cursor = 0;
-    merged.forEach(([s, e]) => {
-      if (s > cursor) node.append(document.createTextNode(src.slice(cursor, s)));
-      const mk = document.createElement('mark');
-      mk.textContent = src.slice(s, e);
-      node.append(mk);
-      cursor = e;
-    });
-    if (cursor < src.length) node.append(document.createTextNode(src.slice(cursor)));
+    return el('span', 'badge', category);
   }
 
   function makeCard(row, i) {
     const it = row.item;
-    const card = el('article', 'card post');
+    const card = el('article', 'card post ' + (TONE[it.category] || 'tone-plain'));
     card.style.setProperty('--i', i);
+
+    const terms = tokens();
+    const keywords = (Array.isArray(it.keywords) ? it.keywords : [])
+      .map((k) => String(k || '').trim())
+      .filter((k) => k.length > 1);
 
     const top = el('div', 'post-top');
     top.append(makeBadge(it.category || '기타'));
@@ -236,29 +291,50 @@
     card.append(top);
 
     const h = el('h3', 'post-title');
-    appendHighlighted(h, it.title, tokens());
+    paint(h, it.title, terms, keywords);
     card.append(h);
 
     if (it.summary) {
       const p = el('p', 'post-summary');
-      appendHighlighted(p, it.summary, tokens());
+      paint(p, it.summary, terms, keywords);
       card.append(p);
+    }
+
+    if (keywords.length) {
+      const tags = el('div', 'tags');
+      keywords.forEach((kw) => {
+        const b = el('button', 'tag');
+        b.type = 'button';
+        b.setAttribute('aria-pressed', state.q.trim().toLowerCase() === kw.toLowerCase() ? 'true' : 'false');
+        b.append(el('span', 'hash', '#'));
+        b.append(el('span', 'tag-text', kw));
+        b.title = '‘' + kw + '’ 키워드로 모아 보기';
+        b.addEventListener('click', () => {
+          const on = state.q.trim().toLowerCase() === kw.toLowerCase();
+          applyQuery(on ? '' : kw);
+        });
+        tags.append(b);
+      });
+      card.append(tags);
     }
 
     const sources = (it.sources || []).filter((s) => s && s.url);
     if (sources.length) {
-      const row2 = el('div', 'sources');
+      const srcRow = el('div', 'sources');
       sources.forEach((s) => {
         const a = el('a', 'src');
         a.href = s.url;
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
-        a.append(el('span', 'src-name', s.name || s.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]));
-        a.append(el('span', 'arrow', '↗'));
-        a.setAttribute('aria-label', (s.name || '원문') + ' 원문 열기 (새 창)');
-        row2.append(a);
+        const name = s.name || s.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
+        a.append(el('span', 'src-go', '원문 보기'));
+        a.append(el('span', 'src-sep', '·'));
+        a.append(el('span', 'src-name', name));
+        a.append(icon('ic-arrow-up-right'));
+        a.setAttribute('aria-label', name + ' 원문 열기 (새 창)');
+        srcRow.append(a);
       });
-      card.append(row2);
+      card.append(srcRow);
     }
     return card;
   }
@@ -321,7 +397,10 @@
         ? shown + '건 / 전체 ' + total + '건'
         : shown + '건';
       const scopeNote = state.scope === 'all' ? '전체 기간' : ($('#dayLabel').textContent || '');
-      $('#resultHint').textContent = tokens().length ? scopeNote + '에서 검색' : '';
+      const raw = state.q.trim();
+      $('#resultHint').textContent = raw
+        ? scopeNote + '에서 ‘' + raw + '’ 검색'
+        : '';
 
       document.title = (state.index.find((d) => d.date === state.date)?.label || '') + ' · 트렌드 뉴스클리핑';
     } catch (err) {
@@ -353,7 +432,16 @@
   function syncScopeButton() {
     const b = $('#scopeToggle');
     b.setAttribute('aria-pressed', state.scope === 'all' ? 'true' : 'false');
-    b.textContent = state.scope === 'all' ? '전체 기간 ✓' : '전체 기간';
+    b.textContent = '전체 기간';
+  }
+
+  function applyQuery(q) {
+    state.q = q;
+    const input = $('#searchInput');
+    if (input) input.value = q;
+    const clear = $('#searchClear');
+    if (clear) clear.hidden = !q;
+    render();
   }
 
   /* ── categories ──────────────────────────────────────────── */
@@ -361,7 +449,7 @@
     const box = $('#catPills');
     box.textContent = '';
     CATS.forEach((c) => {
-      const b = el('button', 'cat-pill', c);
+      const b = el('button', 'cat-pill ' + (TONE[c] || 'tone-plain'), c);
       b.type = 'button';
       b.dataset.cat = c;
       b.setAttribute('aria-pressed', c === state.cat ? 'true' : 'false');
@@ -396,8 +484,7 @@
       }
     });
     $('#searchClear').addEventListener('click', () => {
-      input.value = '';
-      onType();
+      applyQuery('');
       input.focus();
     });
 
