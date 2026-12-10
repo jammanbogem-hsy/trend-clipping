@@ -160,7 +160,7 @@ b { font-weight: 700; }
 .stat {
   display: inline-flex;
   align-items: baseline;
-  gap: 4px;
+  gap: 2px;
   padding: 5px 12px;
   border: 1px solid var(--line);
   border-radius: 999px;
