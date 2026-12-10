@@ -66,7 +66,7 @@ b { font-weight: 700; }
   height: var(--s, 40px);
   color: var(--c, var(--c-orange));
   transform: rotate(var(--r, 0deg));
-  opacity: .62;
+  opacity: .74;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.55;
@@ -79,7 +79,7 @@ b { font-weight: 700; }
   content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse 62% 55% at 50% 46%, #fff 38%, rgba(255, 255, 255, .55) 66%, rgba(255, 255, 255, 0) 100%);
+  background: radial-gradient(ellipse 60% 52% at 50% 46%, #fff 30%, rgba(255, 255, 255, .45) 64%, rgba(255, 255, 255, 0) 100%);
 }
 
 /* ── layout ─────────────────────────────────────────────────── */
