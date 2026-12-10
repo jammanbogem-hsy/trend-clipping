@@ -589,7 +589,14 @@ mark {
   .site-head { padding: 24px 22px 20px; }
   .brand { gap: 13px; }
   .brand-mark { width: 48px; height: 48px; font-size: 23px; border-radius: 15px; }
-  .day-bar { padding: 18px 18px 12px; }
+  .day-bar { padding: 16px 16px 10px; }
+  .day-head { flex-wrap: wrap; gap: 8px 10px; }
+  .day-title { flex: 1 1 100%; }
+  .day-title h2 { font-size: 17px; line-height: 1.35; }
+  .day-sub { font-size: 12.5px; }
+  .day-actions { margin-left: auto; }
+  .icon-btn { width: 32px; height: 32px; }
+  .pill { height: 32px; padding: 0 13px; font-size: 12.5px; }
   .filters { padding: 12px 14px; }
   .post { padding: 20px 19px 18px; }
   .post-title { font-size: 16.5px; }
